@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Finanzas Visuales</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" sizes="192x192" href="launchericon-192x192.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="ui-mockup-v2">
+  <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
+
+  <!-- BANNER DE ACTUALIZACIÓN PWA -->
+  <div id="update-banner" class="update-banner hidden" role="status">
+    <span>Hay una versión nueva disponible.</span>
+    <button id="btn-recargar-app" class="btn btn-primary btn-sm" type="button">Actualizar</button>
+  </div>
+
+  <!-- BARRA LATERAL DESLIZABLE -->
+  <aside id="sidebar-drawer" class="sidebar-drawer" aria-label="Menú principal">
+    <div class="sidebar-header">
+      <strong id="menu-titulo">Menú</strong>
+      <button id="btn-cerrar-menu" class="btn-icon" type="button" aria-label="Cerrar menú">✕</button>
+    </div>
+
+    <nav class="sidebar-nav">
+      <button type="button" class="nav-item active" data-view="inicio">
+        <span>🏠</span>
+        <span data-i18n="nav_inicio">Inicio y Gastos</span>
+      </button>
+      <button type="button" class="nav-item" data-view="recurrentes">
+        <span>🔁</span>
+        <span data-i18n="nav_recurrentes">Recurrentes</span>
+      </button>
+      <button type="button" class="nav-item" data-view="estadisticas">
+        <span>📊</span>
+        <span data-i18n="nav_stats">Estadísticas y Flujo</span>
+      </button>
+      <button type="button" class="nav-item" data-view="historial">
+        <span>🧾</span>
+        <span data-i18n="nav_historial">Historial</span>
+      </button>
+      <button type="button" class="nav-item" data-view="exportar">
+        <span>📥</span>
+        <span data-i18n="nav_exportar">Exportar / Respaldo</span>
+      </button>
+      <button type="button" class="nav-item" data-view="configuracion">
+        <span>⚙️</span>
+        <span data-i18n="nav_config">Configuración</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-auth auth-bar">
+      <span id="auth-estado" class="auth-status">Modo local (sin sesión)</span>
+      <button id="btn-login-google" class="btn btn-primary" type="button" data-i18n="login_google">Iniciar con Google</button>
+      <button id="btn-logout-google" class="btn btn-secondary hidden" type="button" data-i18n="logout_google">Cerrar sesión</button>
+    </div>
+  </aside>
+
+  <header class="topbar topbar-compact">
+    <div class="topbar-title">
+      <button id="btn-abrir-menu" class="btn-icon" type="button" aria-label="Abrir menú">☰</button>
+      <h1 data-i18n="app_title">Finanzas Visuales</h1>
+      <span id="mes-activo-badge" class="mes-badge"></span>
+      <button id="btn-instalar" class="btn btn-install hidden" type="button" data-i18n="install_app">Instalar app</button>
+    </div>
+
+    <div class="summary-wrap">
+      <div class="summary summary-3">
+        <div class="card">
+          <span data-i18n="ingresos">Ingresos</span>
+          <strong id="total-ingresos">S/ 0.00</strong>
+        </div>
+        <div class="card">
+          <span data-i18n="gastos">Gastos</span>
+          <strong id="total-gastos">S/ 0.00</strong>
+        </div>
+        <div class="card card-saldo">
+          <div class="card-saldo-top">
+            <span data-i18n="saldo">Saldo</span>
+            <button id="btn-toggle-arrastre" class="btn-chevron" type="button" aria-expanded="false" aria-controls="arrastre-drawer" title="Ver arrastre y saldo total">▾</button>
+          </div>
+          <strong id="saldo-disponible">S/ 0.00</strong>
+        </div>
+      </div>
+
+      <!-- PANEL DESPLEGABLE DE ARRASTRE -->
+      <div id="arrastre-drawer" class="arrastre-drawer hidden">
+        <div class="arrastre-fila">
+          <span>Arrastre activo</span>
+          <strong id="arrastre-activo-valor">S/ 0.00</strong>
+        </div>
+        <div class="arrastre-fila">
+          <span>Saldo total (mes + arrastre)</span>
+          <strong id="saldo-total-valor">S/ 0.00</strong>
+        </div>
+        <div class="arrastre-acciones">
+          <button id="btn-arrastre-ahorros" class="btn btn-primary btn-sm" type="button">Pasar a Ahorros</button>
+          <button id="btn-arrastre-traer" class="btn btn-secondary btn-sm" type="button">Traer sobrante mes ant.</button>
+          <button id="btn-arrastre-borrar" class="btn btn-danger btn-sm" type="button">Eliminar arrastre</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- VISTA 1: INICIO (INGRESOS FIJOS + GASTOS DESPLAZABLES) -->
+  <main id="view-inicio" class="container app-view flow-viewport">
+    <section class="panel panel-sticky-ingresos" aria-label="Ingresos">
+      <div class="panel-header panel-header-minimal">
+        <h2 data-i18n="step1_title">Ingresos</h2>
+        <button id="btn-registrar-ingreso" class="btn btn-secondary btn-pill-mini" type="button" data-i18n="btn_add_income">+ Cobro</button>
+      </div>
+      <div id="ingresos-list" class="grid-icons grid-ingresos-fijos" data-slot-plus="income"></div>
+    </section>
+
+    <section class="panel panel-scroll-gastos" aria-label="Gastos del mes">
+      <div class="panel-header panel-header-minimal">
+        <h2 data-i18n="step2_title">Gastos del mes</h2>
+        <button id="btn-nueva-categoria" class="btn btn-primary hidden" type="button" data-i18n="btn_nueva">+ Nueva</button>
+      </div>
+      <div id="gastos-list" class="grid-icons grid-gastos-4col" data-slot-plus="expense"></div>
+    </section>
+  </main>
+
+  <!-- VISTA 2: RECURRENTES -->
+  <section id="view-recurrentes" class="panel stats-panel app-view hidden">
+    <div class="panel-header">
+      <h2 data-i18n="rec_title">🔁 Gastos recurrentes / fijos</h2>
+      <div class="historial-actions">
+        <button id="btn-aplicar-recurrentes" class="btn btn-primary" type="button" data-i18n="btn_apply_rec">Aplicar pendientes</button>
+        <button id="btn-nuevo-recurrente" class="btn btn-secondary" type="button" data-i18n="btn_new_rec">+ Programar</button>
+      </div>
+    </div>
+    <p class="hint" data-i18n="rec_hint">Programa recibos o cuotas mensuales/semanales para registrarlos en un toque cuando correspondan.</p>
+    <ul id="recurrentes-list" class="historial"></ul>
+  </section>
+
+  <!-- VISTA 3: ESTADÍSTICAS + GRÁFICOS CANVAS -->
+  <section id="view-estadisticas" class="panel stats-panel app-view hidden">
+    <div class="panel-header">
+      <h2 data-i18n="stats_title">📊 Estadísticas mensuales y flujo diario</h2>
+      <label class="inline-field">
+        <span data-i18n="label_mes">Mes:</span>
+        <select id="select-mes"></select>
+      </label>
+    </div>
+
+    <div class="charts-grid">
+      <div class="subpanel">
+        <h3>Dona por categoría</h3>
+        <canvas id="canvas-dona" width="320" height="220"></canvas>
+      </div>
+      <div class="subpanel">
+        <h3>Mes actual vs. mes anterior</h3>
+        <canvas id="canvas-comparativa" width="320" height="220"></canvas>
+      </div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="subpanel">
+        <h3 data-i18n="monthly_expenses">Gastos mensuales</h3>
+        <div id="resumen-mensual-cards" class="mini-cards"></div>
+        <div id="estadisticas-categorias" class="bars-list"></div>
+      </div>
+
+      <div class="subpanel">
+        <h3 data-i18n="daily_flow">Flujo de gastos diarios</h3>
+        <div id="flujo-diario" class="flujo-diario"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VISTA 4: HISTORIAL -->
+  <section id="view-historial" class="panel historial-panel app-view hidden">
+    <div class="panel-header">
+      <h2 data-i18n="history_title">Historial de movimientos</h2>
+      <div class="filters-bar">
+        <input type="search" id="filtro-texto" placeholder="Buscar descripción..." />
+        <select id="filtro-tipo">
+          <option value="todos">Todos</option>
+          <option value="gasto">Gastos</option>
+          <option value="ingreso">Ingresos</option>
+        </select>
+        <select id="filtro-categoria">
+          <option value="todas">Todas</option>
+        </select>
+        <input type="month" id="filtro-mes-hist" />
+      </div>
+    </div>
+    <ul id="historial-list" class="historial"></ul>
+  </section>
+
+  <!-- VISTA 5: EXPORTAR / RESPALDO JSON & CSV -->
+  <section id="view-exportar" class="panel stats-panel app-view hidden">
+    <h2 data-i18n="export_title">Exportar y restaurar respaldo</h2>
+    <p class="hint" data-i18n="export_hint">Descarga un Excel (.csv), guarda una copia completa (.json) o restaura un respaldo previo.</p>
+
+    <div class="export-box">
+      <div class="export-meta">
+        <span id="export-contador">0 movimientos listos para exportar</span>
+      </div>
+      <div class="modal-actions modal-actions-split">
+        <button id="btn-exportar-excel" class="btn btn-primary" type="button">Descargar Excel (.csv)</button>
+        <button id="btn-exportar-json" class="btn btn-secondary" type="button">Respaldo (.json)</button>
+        <label class="btn btn-secondary file-label">
+          Importar JSON / CSV
+          <input type="file" id="input-importar-respaldo" accept=".json,.csv,application/json,text/csv" hidden />
+        </label>
+      </div>
+    </div>
+  </section>
+
+  <!-- VISTA 6: CONFIGURACIÓN -->
+  <section id="view-configuracion" class="panel stats-panel app-view hidden">
+    <h2 data-i18n="config_title">Configuración</h2>
+
+    <div class="config-grid">
+      <label class="config-row">
+        <span data-i18n="cfg_theme">Tema visual</span>
+        <select id="select-tema">
+          <option value="dark">Oscuro</option>
+          <option value="light">Claro</option>
+        </select>
+      </label>
+
+      <label class="config-row">
+        <span data-i18n="cfg_lang">Idioma</span>
+        <select id="select-idioma">
+          <option value="es">Español</option>
+          <option value="en">English</option>
+        </select>
+      </label>
+
+      <label class="config-row">
+        <span data-i18n="cfg_currency">Moneda</span>
+        <select id="select-moneda">
+          <option value="PEN">Soles (S/)</option>
+          <option value="USD">Dólares ($)</option>
+          <option value="EUR">Euros (€)</option>
+        </select>
+      </label>
+
+      <label class="config-row">
+        <span data-i18n="cfg_budget_warn">Resaltar categorías que superan su monto asignado</span>
+        <input type="checkbox" id="check-alerta-presupuesto" />
+      </label>
+
+      <div class="config-row danger-zone">
+        <div>
+          <strong data-i18n="cfg_reset_title">Restablecer datos locales</strong>
+          <p class="hint" data-i18n="cfg_reset_hint">Vuelve categorías y montos a los valores iniciales.</p>
+        </div>
+        <button id="btn-restablecer-datos" class="btn btn-secondary" type="button" data-i18n="btn_reset">Restablecer</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- TOAST DESHACER (UNDO) -->
+  <div id="undo-toast" class="undo-toast hidden" role="status">
+    <span id="undo-texto">Elemento eliminado</span>
+    <button id="btn-deshacer" class="btn btn-primary btn-sm" type="button">Deshacer</button>
+  </div>
+
+  <!-- ÍCONO FLOTANTE AL ARRASTRAR -->
+  <div id="drag-ghost" class="drag-ghost hidden"></div>
+
+  <!-- MODAL DETALLE DE CATEGORÍA -->
+  <div id="modal-detalle-categoria" class="modal hidden">
+    <div class="modal-box modal-box-wide">
+      <div class="modal-header-row">
+        <div>
+          <h3 id="detalle-cat-titulo">Categoría</h3>
+          <p id="detalle-cat-resumen" class="modal-sub"></p>
+        </div>
+        <button type="button" id="btn-cerrar-detalle-cat" class="btn-icon" aria-label="Cerrar">✕</button>
+      </div>
+
+      <ul id="detalle-cat-lista" class="historial detalle-lista"></ul>
+
+      <div class="modal-actions modal-actions-split">
+        <button type="button" id="btn-agregar-gasto-cat" class="btn btn-primary" data-i18n="btn_add_expense">+ Nuevo gasto</button>
+        <button type="button" id="btn-editar-cat-desde-detalle" class="btn btn-secondary" data-i18n="btn_edit_cat">Editar categoría</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DETALLE DE INGRESO (CIERRE MES ANTERIOR) -->
+  <div id="modal-detalle-ingreso" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-header-row">
+        <div>
+          <h3 id="detalle-ing-titulo">Ingreso</h3>
+          <p id="detalle-ing-mes" class="modal-sub"></p>
+        </div>
+        <button type="button" id="btn-cerrar-detalle-ing" class="btn-icon" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div id="detalle-ing-contenido" class="detalle-ingreso-box"></div>
+
+      <div class="modal-actions modal-actions-split">
+        <button type="button" id="btn-editar-ing-desde-detalle" class="btn btn-secondary">Editar fuente</button>
+        <button type="button" id="btn-cerrar-detalle-ing-btn" class="btn btn-primary">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CONFIRMACIÓN INTELIGENTE -->
+  <div id="modal-confirmar" class="modal hidden">
+    <div class="modal-box">
+      <h3 id="confirm-titulo">Confirmar eliminación</h3>
+      <p id="confirm-mensaje" class="modal-sub"></p>
+      <div class="modal-actions">
+        <button type="button" id="btn-confirm-cancelar" class="btn btn-secondary">Cancelar</button>
+        <button type="button" id="btn-confirm-aceptar" class="btn btn-danger">Eliminar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL GASTO -->
+  <div id="modal-gasto" class="modal hidden">
+    <div class="modal-box">
+      <h3 id="modal-titulo">Registrar gasto</h3>
+      <p id="modal-contexto" class="modal-sub"></p>
+      <form id="form-gasto">
+        <label>
+          <span data-i18n="label_monto">Monto *</span>
+          <input type="number" id="input-monto" inputmode="decimal" step="0.01" min="0.01" required placeholder="0.00" />
+        </label>
+        <label>
+          <span data-i18n="label_metodo">Método de pago</span>
+          <select id="input-metodo">
+            <option value="Efectivo">Efectivo</option>
+            <option value="Yape / Plin">Yape / Plin</option>
+            <option value="Tarjeta">Tarjeta</option>
+          </select>
+        </label>
+        <label>
+          <span data-i18n="label_desc">Descripción del gasto (opcional)</span>
+          <input type="text" id="input-descripcion" placeholder="Ej. Pasaje, pan, recibo..." />
+        </label>
+        <label>
+          <span data-i18n="label_fecha">Fecha</span>
+          <input type="date" id="input-fecha" required />
+        </label>
+        <div class="modal-actions">
+          <button type="button" id="btn-cancelar-gasto" class="btn btn-secondary" data-i18n="btn_cancelar">Cancelar</button>
+          <button type="submit" class="btn btn-primary" data-i18n="btn_guardar">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL COBRO / INGRESO REAL -->
+  <div id="modal-cobro" class="modal hidden">
+    <div class="modal-box">
+      <h3 data-i18n="add_income_title">Registrar ingreso real</h3>
+      <form id="form-cobro">
+        <label>
+          <span data-i18n="label_fuente">Fuente</span>
+          <select id="input-cobro-fuente"></select>
+        </label>
+        <label>
+          <span data-i18n="label_monto">Monto *</span>
+          <input type="number" id="input-cobro-monto" inputmode="decimal" step="0.01" min="0.01" required placeholder="0.00" />
+        </label>
+        <label>
+          <span data-i18n="label_desc">Descripción (opcional)</span>
+          <input type="text" id="input-cobro-desc" placeholder="Ej. Pago quincena, freelance..." />
+        </label>
+        <label>
+          <span data-i18n="label_fecha">Fecha</span>
+          <input type="date" id="input-cobro-fecha" required />
+        </label>
+        <div class="modal-actions">
+          <button type="button" id="btn-cancelar-cobro" class="btn btn-secondary" data-i18n="btn_cancelar">Cancelar</button>
+          <button type="submit" class="btn btn-primary" data-i18n="btn_guardar">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL RECURRENTE -->
+  <div id="modal-recurrente" class="modal hidden">
+    <div class="modal-box">
+      <h3 data-i18n="new_rec_title">Programar gasto recurrente</h3>
+      <form id="form-recurrente">
+        <label>
+          <span data-i18n="label_desc">Descripción *</span>
+          <input type="text" id="input-rec-desc" required placeholder="Ej. Luz, internet, alquiler..." />
+        </label>
+        <label>
+          <span data-i18n="label_monto">Monto *</span>
+          <input type="number" id="input-rec-monto" inputmode="decimal" step="0.01" min="0.01" required placeholder="0.00" />
+        </label>
+        <label>
+          <span data-i18n="filter_cat">Categoría</span>
+          <select id="input-rec-cat"></select>
+        </label>
+        <label>
+          <span data-i18n="label_freq">Frecuencia</span>
+          <select id="input-rec-freq">
+            <option value="monthly">Mensual</option>
+            <option value="weekly">Semanal</option>
+          </select>
+        </label>
+        <label>
+          <span data-i18n="label_dia">Día de referencia (1-28)</span>
+          <input type="number" id="input-rec-dia" min="1" max="28" value="1" required />
+        </label>
+        <label>
+          <span data-i18n="label_metodo">Método de pago</span>
+          <select id="input-rec-metodo">
+            <option value="Efectivo">Efectivo</option>
+            <option value="Yape / Plin">Yape / Plin</option>
+            <option value="Tarjeta">Tarjeta</option>
+          </select>
+        </label>
+        <div class="modal-actions">
+          <button type="button" id="btn-cancelar-rec" class="btn btn-secondary" data-i18n="btn_cancelar">Cancelar</button>
+          <button type="submit" class="btn btn-primary" data-i18n="btn_guardar">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL EDITAR INGRESO -->
+  <div id="modal-ingreso" class="modal hidden">
+    <div class="modal-box">
+      <h3 data-i18n="edit_income_title">Editar ingreso</h3>
+      <form id="form-ingreso">
+        <label>
+          <span data-i18n="label_nombre">Nombre</span>
+          <input type="text" id="input-ing-nombre" required />
+        </label>
+        <label>
+          <span data-i18n="label_icono">Ícono (emoji)</span>
+          <input type="text" id="input-ing-icono" required maxlength="4" />
+        </label>
+        <label>
+          <span data-i18n="label_tipo_ing">Tipo de fuente</span>
+          <select id="input-ing-tipo">
+            <option value="base">Base (mantiene monto programado cada mes)</option>
+            <option value="extra">Extra (inicia en 0.00 cada mes)</option>
+          </select>
+        </label>
+        <label>
+          <span data-i18n="label_monto_base">Cantidad / Monto base</span>
+          <input type="number" id="input-ing-monto" inputmode="decimal" step="0.01" min="0" required />
+        </label>
+        <div class="modal-actions">
+          <button type="button" id="btn-cancelar-ing" class="btn btn-secondary" data-i18n="btn_cancelar">Cancelar</button>
+          <button type="submit" class="btn btn-primary" data-i18n="btn_guardar">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL CATEGORÍA -->
+  <div id="modal-categoria" class="modal hidden">
+    <div class="modal-box">
+      <h3 id="modal-cat-titulo">Nueva categoría</h3>
+      <form id="form-categoria">
+        <label>
+          <span data-i18n="label_nombre">Nombre</span>
+          <input type="text" id="input-cat-nombre" required placeholder="Ej. Ropa, Salud, Ahorros..." />
+        </label>
+        <label>
+          <span data-i18n="label_icono">Ícono (emoji)</span>
+          <input type="text" id="input-cat-icono" required maxlength="4" placeholder="👕" />
+        </label>
+        <label>
+          <span data-i18n="label_asignado">Monto asignado</span>
+          <input type="number" id="input-cat-monto" inputmode="decimal" step="0.01" min="0" placeholder="0.00" />
+        </label>
+        <div class="emoji-presets" id="emoji-presets">
+          <button type="button" class="emoji-chip" data-emoji="🏠">🏠</button>
+          <button type="button" class="emoji-chip" data-emoji="🛒">🛒</button>
+          <button type="button" class="emoji-chip" data-emoji="🚗">🚗</button>
+          <button type="button" class="emoji-chip" data-emoji="🍽️">🍽️</button>
+          <button type="button" class="emoji-chip" data-emoji="👕">👕</button>
+          <button type="button" class="emoji-chip" data-emoji="🍬">🍬</button>
+          <button type="button" class="emoji-chip" data-emoji="💊">💊</button>
+          <button type="button" class="emoji-chip" data-emoji="🎮">🎮</button>
+          <button type="button" class="emoji-chip" data-emoji="🐷">🐷</button>
+          <button type="button" class="emoji-chip" data-emoji="💡">💡</button>
+          <button type="button" class="emoji-chip" data-emoji="🎓">🎓</button>
+          <button type="button" class="emoji-chip" data-emoji="🐾">🐾</button>
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="btn-cancelar-cat" class="btn btn-secondary" data-i18n="btn_cancelar">Cancelar</button>
+          <button type="submit" class="btn btn-primary" data-i18n="btn_guardar">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
